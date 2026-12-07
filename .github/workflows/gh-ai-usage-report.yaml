@@ -40,7 +40,7 @@ jobs:
     timeout-minutes: 10
     env:
       ORG_NAME: ${{ github.repository_owner }}
-      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_E3SM_AI_HELP_WEBHOOK_URL }}
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_E3SM_AI_USAGE_WEBHOOK_URL }}
     steps:
       - uses: actions/checkout@v7
 
