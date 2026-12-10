@@ -157,6 +157,17 @@ class MessageTests(unittest.TestCase):
         r = self.build(included_credits_used=3800.0, used_additional_dollars=50.0)
         self.assertIn("around Nov 16", r["status_label"])
 
+    def test_red_when_running_out_more_than_7_days_before_month_end(self):
+        # total 13800 credits, day 10/30. Run-out day 23 is 7 days before the
+        # end -> yellow; run-out day 22 is 8 days before the end -> red.
+        yellow = self.build(included_credits_used=3800.0, used_additional_dollars=23.0)  # 6100 -> day 23
+        red = self.build(included_credits_used=3800.0, used_additional_dollars=26.0)     # 6400 -> day 22
+        self.assertIn("around Nov 23", yellow["status_label"])
+        self.assertEqual(yellow["status_emoji"], ":warning:")
+        self.assertIn("around Nov 22", red["status_label"])
+        self.assertEqual(red["status_emoji"], ":red_circle:")
+        self.assertTrue(red["status_label"].startswith("CRITICAL"))
+
     def test_status_ignores_budget_depletion_level(self):
         # 90% of the additional budget used, but early usage is slow enough to be on pace
         r = REPORT.build_report("O", {**DATA, "included_credits_used": 3800.0,

@@ -194,6 +194,11 @@ def validate(data):
 # Message
 # ----------------------------------------------------------------------------
 
+# Burn-rate status: yellow if the allotment is projected to run out this many
+# days (or fewer) before month end, red if sooner than that.
+WARNING_DAYS_BEFORE_END = 7
+
+
 def build_report(org, data, now):
     """The message as a dict: status, the three text lines, and the Slack payload."""
     included_cap = data["included_credits_cap"]
@@ -228,11 +233,19 @@ def build_report(org, data, now):
         status_emoji = ":red_circle:"
         status_label = f"BUDGET EXCEEDED (Over by ${used_additional - budget_cap:,.2f})"
     elif projected_pct > 100.0:
-        status_emoji = ":warning:"
         # Linear extrapolation: the day on which cumulative usage hits 100%.
-        exhaustion_day = math.ceil(now.day * 100.0 / total_pct)
-        exhaustion_date = now.replace(day=min(exhaustion_day, days_in_month))
-        status_label = (f"Warning - Burn rate too high: on track to use 100% of the total "
+        # Yellow if that is within WARNING_DAYS_BEFORE_END days of the end of
+        # the month, red if we would run out sooner than that.
+        exhaustion_day = min(math.ceil(now.day * 100.0 / total_pct), days_in_month)
+        days_left_after = days_in_month - exhaustion_day
+        exhaustion_date = now.replace(day=exhaustion_day)
+        if days_left_after > WARNING_DAYS_BEFORE_END:
+            status_emoji = ":red_circle:"
+            severity = "CRITICAL"
+        else:
+            status_emoji = ":warning:"
+            severity = "Warning"
+        status_label = (f"{severity} - Burn rate too high: on track to use 100% of the total "
                         f"allotment around {exhaustion_date:%b} {exhaustion_day} "
                         f"({projected_pct:.0f}% by month end)")
     else:
