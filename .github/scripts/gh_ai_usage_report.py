@@ -221,15 +221,19 @@ def build_report(org, data, now):
     else:
         pace_verdict = f"{-pace_delta:.1f} pts behind pace"
 
+    # Status reflects the burn rate: if usage continues at the month-to-date
+    # average, where will we land at the end of the month?
+    projected_pct = total_pct / elapsed_pct * 100.0
     if used_additional > budget_cap:
         status_emoji = ":red_circle:"
         status_label = f"BUDGET EXCEEDED (Over by ${used_additional - budget_cap:,.2f})"
-    elif additional_pct >= 85.0:
+    elif projected_pct > 100.0:
         status_emoji = ":warning:"
-        status_label = "Warning - Additional budget over 85% depleted"
+        status_label = (f"Warning - Burn rate too high (on track for {projected_pct:.0f}% "
+                        "of the total allotment by month end)")
     else:
         status_emoji = ":large_green_circle:"
-        status_label = "Normal"
+        status_label = f"Normal (on track for {projected_pct:.0f}% of the total allotment by month end)"
 
     included_line = f"Included Credits: {base_used:,.0f} / {included_cap:,.0f} credits ({base_pct:.1f}%)"
     additional_line = f"Additional Budget: ${used_additional:,.2f} / ${budget_cap:,.2f} ({additional_pct:.1f}%)"

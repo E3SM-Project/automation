@@ -133,7 +133,7 @@ class MessageTests(unittest.TestCase):
 
     def test_normal(self):
         r = self.build()
-        self.assertEqual(r["status_label"], "Normal")
+        self.assertTrue(r["status_label"].startswith("Normal"))
         self.assertEqual(r["lines"][0], "Included Credits: 1,000 / 3,800 credits (26.3%)")
         self.assertEqual(r["lines"][1], "Additional Budget: $10.00 / $100.00 (10.0%)")
         self.assertEqual(r["title"], "E3SM-Project GitHub AI usage report")
@@ -141,9 +141,20 @@ class MessageTests(unittest.TestCase):
     def test_included_credits_capped_at_pool_size(self):
         self.assertTrue(self.build(included_credits_used=99999.0)["lines"][0].startswith("Included Credits: 3,800 / 3,800"))
 
-    def test_warning_at_85_percent(self):
-        self.assertEqual(self.build(used_additional_dollars=85.0)["status_emoji"], ":warning:")
-        self.assertEqual(self.build(used_additional_dollars=84.9)["status_emoji"], ":large_green_circle:")
+    def test_warning_on_high_burn_rate(self):
+        # total allotment 13800 credits; day 10/30 -> projected = used / 13800 * 3
+        # 4600 credits used -> projected exactly 100%; 4700 -> 102%
+        ok = self.build(included_credits_used=3800.0, used_additional_dollars=8.0)
+        hot = self.build(included_credits_used=3800.0, used_additional_dollars=9.0)
+        self.assertEqual(ok["status_emoji"], ":large_green_circle:")
+        self.assertEqual(hot["status_emoji"], ":warning:")
+        self.assertIn("Burn rate", hot["status_label"])
+
+    def test_status_ignores_budget_depletion_level(self):
+        # 90% of the additional budget used, but early usage is slow enough to be on pace
+        r = REPORT.build_report("O", {**DATA, "included_credits_used": 3800.0,
+                                      "used_additional_dollars": 90.0}, NOW.replace(day=30))
+        self.assertEqual(r["status_emoji"], ":large_green_circle:")
 
     def test_budget_exceeded(self):
         r = self.build(used_additional_dollars=112.5)
