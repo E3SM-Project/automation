@@ -229,8 +229,12 @@ def build_report(org, data, now):
         status_label = f"BUDGET EXCEEDED (Over by ${used_additional - budget_cap:,.2f})"
     elif projected_pct > 100.0:
         status_emoji = ":warning:"
-        status_label = (f"Warning - Burn rate too high (on track for {projected_pct:.0f}% "
-                        "of the total allotment by month end)")
+        # Linear extrapolation: the day on which cumulative usage hits 100%.
+        exhaustion_day = math.ceil(now.day * 100.0 / total_pct)
+        exhaustion_date = now.replace(day=min(exhaustion_day, days_in_month))
+        status_label = (f"Warning - Burn rate too high: on track to use 100% of the total "
+                        f"allotment around {exhaustion_date:%b} {exhaustion_day} "
+                        f"({projected_pct:.0f}% by month end)")
     else:
         status_emoji = ":large_green_circle:"
         status_label = f"Normal (on track for {projected_pct:.0f}% of the total allotment by month end)"

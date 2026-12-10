@@ -149,6 +149,13 @@ class MessageTests(unittest.TestCase):
         self.assertEqual(ok["status_emoji"], ":large_green_circle:")
         self.assertEqual(hot["status_emoji"], ":warning:")
         self.assertIn("Burn rate", hot["status_label"])
+        # 4700 credits over 10 days -> 13800 credits reached on day ceil(10*100/34.06) = 30
+        self.assertIn("around Nov 30", hot["status_label"])
+
+    def test_warning_names_day_allotment_runs_out(self):
+        # 8800/13800 = 63.8% by day 10 -> 100% at day ceil(15.68) = 16
+        r = self.build(included_credits_used=3800.0, used_additional_dollars=50.0)
+        self.assertIn("around Nov 16", r["status_label"])
 
     def test_status_ignores_budget_depletion_level(self):
         # 90% of the additional budget used, but early usage is slow enough to be on pace
