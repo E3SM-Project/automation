@@ -194,6 +194,11 @@ def validate(data):
 # Message
 # ----------------------------------------------------------------------------
 
+# Burn-rate status: yellow if the allotment is projected to run out this many
+# days (or fewer) before month end, red if sooner than that.
+WARNING_DAYS_BEFORE_END = 7
+
+
 def build_report(org, data, now):
     """The message as a dict: status, the three text lines, and the Slack payload."""
     included_cap = data["included_credits_cap"]
@@ -221,15 +226,31 @@ def build_report(org, data, now):
     else:
         pace_verdict = f"{-pace_delta:.1f} pts behind pace"
 
+    # Status reflects the burn rate: if usage continues at the month-to-date
+    # average, where will we land at the end of the month?
+    projected_pct = total_pct / elapsed_pct * 100.0
     if used_additional > budget_cap:
         status_emoji = ":red_circle:"
         status_label = f"BUDGET EXCEEDED (Over by ${used_additional - budget_cap:,.2f})"
-    elif additional_pct >= 85.0:
-        status_emoji = ":warning:"
-        status_label = "Warning - Additional budget over 85% depleted"
+    elif projected_pct > 100.0:
+        # Linear extrapolation: the day on which cumulative usage hits 100%.
+        # Yellow if that is within WARNING_DAYS_BEFORE_END days of the end of
+        # the month, red if we would run out sooner than that.
+        exhaustion_day = min(math.ceil(now.day * 100.0 / total_pct), days_in_month)
+        days_left_after = days_in_month - exhaustion_day
+        exhaustion_date = now.replace(day=exhaustion_day)
+        if days_left_after > WARNING_DAYS_BEFORE_END:
+            status_emoji = ":red_circle:"
+            severity = "CRITICAL"
+        else:
+            status_emoji = ":warning:"
+            severity = "Warning"
+        status_label = (f"{severity} - Burn rate too high: on track to use 100% of the total "
+                        f"allotment around {exhaustion_date:%b} {exhaustion_day} "
+                        f"({projected_pct:.0f}% by month end)")
     else:
         status_emoji = ":large_green_circle:"
-        status_label = "Normal"
+        status_label = f"Normal (on track for {projected_pct:.0f}% of the total allotment by month end)"
 
     included_line = f"Included Credits: {base_used:,.0f} / {included_cap:,.0f} credits ({base_pct:.1f}%)"
     additional_line = f"Additional Budget: ${used_additional:,.2f} / ${budget_cap:,.2f} ({additional_pct:.1f}%)"
